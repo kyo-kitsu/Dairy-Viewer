@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🐄 Gestão Leiteira v21 — Controle de Ordenha, Reprodução &amp; DRE</title>
+  <title>🐄 Gestão Leiteira v22 — Controle de Ordenha, Reprodução &amp; DRE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -121,7 +121,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
           <div class="flex items-center gap-2">
             <span class="text-2xl font-extrabold tracking-tight text-slate-900">🐄 Gestão Leiteira</span>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300">v21</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300">v22</span>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span id="headerHerdSummary" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold border border-slate-200">
@@ -703,7 +703,7 @@
       <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">🧪 Diagnóstico &amp; Suíte de Validação QA (v21)</h2>
+            <h2 class="text-lg font-bold text-slate-900">🧪 Diagnóstico &amp; Suíte de Validação QA (v22)</h2>
             <p class="text-xs text-slate-500">Verificação automatizada de parsers CSV (; e ,), remoção de BOM, cálculos DPP (+283d) e integridade DRE.</p>
           </div>
           <button type="button" id="btnRunQaTests" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
@@ -724,12 +724,13 @@
 
     /* === [MARKER:APP_CONFIG_START] === */
     const APP_CONFIG = {
-      version: 'v21',
-      storageKey: 'gestao_leiteira_v21_state',
+      version: 'v22',
+      storageKey: 'gestao_leiteira_v22_state',
+      sessionBaselineKey: 'gestao_leiteira_v22_session_baseline',
       defaultRebanhoFile: 'Book_2026_Dados_Rebanho-49.csv',
       defaultDreFile: 'Book_2026_DRE_Financeiro-49.csv',
-      exportRebanhoFile: 'Book_2026_Dados_Rebanho_v21.csv',
-      exportDreFile: 'Book_2026_DRE_Financeiro_v21.csv'
+      exportRebanhoFile: 'Book_2026_Dados_Rebanho_v22.csv',
+      exportDreFile: 'Book_2026_DRE_Financeiro_v22.csv'
     };
     /* === [MARKER:APP_CONFIG_END] === */
 
@@ -762,6 +763,16 @@
     /* === [MARKER:EMBEDDED_DRE_END] === */
 
     const STORAGE_KEY = APP_CONFIG.storageKey;
+    const SESSION_BASELINE_KEY = APP_CONFIG.sessionBaselineKey;
+
+    let sessionBaseline = {
+      hasUploadedRebanho: false,
+      rebanhoFileName: APP_CONFIG.defaultRebanhoFile,
+      cows: null,
+      hasUploadedDre: false,
+      dreFileName: APP_CONFIG.defaultDreFile,
+      dre: null
+    };
 
     let appState = {
       rebanhoFileName: APP_CONFIG.defaultRebanhoFile,
@@ -803,7 +814,37 @@
       if (target === 'qa') runQaSuite();
     };
 
+    function loadSessionBaseline() {
+      try {
+        const rawBase = sessionStorage.getItem(SESSION_BASELINE_KEY);
+        if (rawBase) {
+          const parsed = JSON.parse(rawBase);
+          if (parsed && typeof parsed === 'object') {
+            sessionBaseline = {
+              hasUploadedRebanho: Boolean(parsed.hasUploadedRebanho),
+              rebanhoFileName: parsed.rebanhoFileName || APP_CONFIG.defaultRebanhoFile,
+              cows: Array.isArray(parsed.cows) ? parsed.cows : null,
+              hasUploadedDre: Boolean(parsed.hasUploadedDre),
+              dreFileName: parsed.dreFileName || APP_CONFIG.defaultDreFile,
+              dre: parsed.dre && typeof parsed.dre === 'object' ? parsed.dre : null
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Erro ao ler baseline da sessão:', e);
+      }
+    }
+
+    function saveSessionBaseline() {
+      try {
+        sessionStorage.setItem(SESSION_BASELINE_KEY, JSON.stringify(sessionBaseline));
+      } catch (e) {
+        console.warn('Erro ao salvar baseline da sessão:', e);
+      }
+    }
+
     function initState() {
+      loadSessionBaseline();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -828,15 +869,28 @@
     }
 
     function resetToDefaultState(notify = true) {
+      const useSessionRebanho = sessionBaseline.hasUploadedRebanho && Array.isArray(sessionBaseline.cows) && sessionBaseline.cows.length > 0;
+      const useSessionDre = sessionBaseline.hasUploadedDre && sessionBaseline.dre && Object.keys(sessionBaseline.dre).length > 0;
+
       appState = {
-        rebanhoFileName: APP_CONFIG.defaultRebanhoFile,
-        dreFileName: APP_CONFIG.defaultDreFile,
-        cows: JSON.parse(JSON.stringify(EMBEDDED_COWS)),
-        dre: JSON.parse(JSON.stringify(EMBEDDED_DRE))
+        rebanhoFileName: useSessionRebanho ? sessionBaseline.rebanhoFileName : APP_CONFIG.defaultRebanhoFile,
+        dreFileName: useSessionDre ? sessionBaseline.dreFileName : APP_CONFIG.defaultDreFile,
+        cows: JSON.parse(JSON.stringify(useSessionRebanho ? sessionBaseline.cows : EMBEDDED_COWS)),
+        dre: JSON.parse(JSON.stringify(useSessionDre ? sessionBaseline.dre : EMBEDDED_DRE))
       };
       saveState();
+
       if (notify) {
-        showToast('Dados restaurados para o padrão consolidado (37 matrizes • 25 períodos).', 'info');
+        const activeCount = appState.cows.filter(c => c.ativo).length;
+        if (useSessionRebanho || useSessionDre) {
+          const fontes = [
+            useSessionRebanho ? `Rebanho (${appState.rebanhoFileName})` : 'Rebanho padrão',
+            useSessionDre ? `DRE (${appState.dreFileName})` : 'DRE padrão'
+          ].join(' + ');
+          showToast(`Dados restaurados para os arquivos carregados na sessão: ${fontes} (${activeCount} matrizes).`, 'info');
+        } else {
+          showToast(`Dados restaurados para o padrão embutido (${activeCount} matrizes • 25 períodos).`, 'info');
+        }
       }
     }
 
@@ -1300,8 +1354,9 @@
       const verBadge = document.getElementById('appVersionBadge');
       if (verBadge) verBadge.textContent = APP_CONFIG.version;
       const activeCount = appState.cows.filter(c => c.ativo).length;
+      const isSessionCustom = sessionBaseline.hasUploadedRebanho || sessionBaseline.hasUploadedDre;
       document.getElementById('headerHerdSummary').textContent = `${activeCount} ativas • ${CANONICAL_PERIODS.length} períodos`;
-      document.getElementById('headerFileBadges').textContent = `Rebanho: ${appState.rebanhoFileName} | DRE: ${appState.dreFileName}`;
+      document.getElementById('headerFileBadges').textContent = `Rebanho: ${appState.rebanhoFileName} | DRE: ${appState.dreFileName}${isSessionCustom ? ' (Base da Sessão)' : ''}`;
     }
 
     function populatePeriodSelectors() {
@@ -2083,6 +2138,15 @@
         detail: `${activeCows} matrizes ativas no plantel e ${dreKeys} períodos financeiros sincronizados.`
       });
 
+      const hasSessionSnap = sessionBaseline.hasUploadedRebanho || sessionBaseline.hasUploadedDre;
+      checks.push({
+        title: '5. Ancoragem de Reset na Sessão (sessionStorage)',
+        ok: typeof sessionBaseline === 'object' && 'hasUploadedRebanho' in sessionBaseline,
+        detail: hasSessionSnap
+          ? `Base da sessão ativa (${sessionBaseline.rebanhoFileName} / ${sessionBaseline.dreFileName}) — o botão Reset restaura os CSVs carregados na sessão.`
+          : 'Nenhum CSV importado nesta sessão — o botão Reset utiliza os dados padrão embutidos.'
+      });
+
       document.getElementById('qaResultsGrid').innerHTML = checks.map(ch => `
         <div class="p-4 rounded-xl border ${ch.ok ? 'border-emerald-200 bg-emerald-50/60' : 'border-rose-200 bg-rose-50'}">
           <div class="flex items-center justify-between gap-2 mb-1">
@@ -2150,9 +2214,16 @@
           const parsedCows = parseRebanhoCSV(text);
           appState.cows = parsedCows;
           appState.rebanhoFileName = file.name;
+          sessionBaseline.hasUploadedRebanho = true;
+          sessionBaseline.rebanhoFileName = file.name;
+          sessionBaseline.cows = JSON.parse(JSON.stringify(parsedCows));
+          if (Object.keys(appState.dre || {}).length > 0 && !sessionBaseline.hasUploadedDre) {
+            sessionBaseline.dre = JSON.parse(JSON.stringify(appState.dre));
+          }
+          saveSessionBaseline();
           saveState();
           refreshAllViews();
-          showToast(`Rebanho carregado (${parsedCows.length} matrizes) de ${file.name}.`, 'success');
+          showToast(`Rebanho carregado (${parsedCows.length} matrizes) de ${file.name} e definido como base da sessão.`, 'success');
         } catch (err) {
           showToast(`Erro ao importar Rebanho CSV: ${err.message}`, 'error');
         } finally {
@@ -2168,9 +2239,13 @@
           const parsedDre = parseDreCSV(text);
           appState.dre = parsedDre;
           appState.dreFileName = file.name;
+          sessionBaseline.hasUploadedDre = true;
+          sessionBaseline.dreFileName = file.name;
+          sessionBaseline.dre = JSON.parse(JSON.stringify(parsedDre));
+          saveSessionBaseline();
           saveState();
           refreshAllViews();
-          showToast(`DRE carregado com sucesso de ${file.name}.`, 'success');
+          showToast(`DRE carregado de ${file.name} e definido como base da sessão.`, 'success');
         } catch (err) {
           showToast(`Erro ao importar DRE CSV: ${err.message}`, 'error');
         } finally {
