@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🐄 Gestão Leiteira v22 — Controle de Ordenha, Reprodução &amp; DRE</title>
+  <title>🐄 Gestão Leiteira v24 — Controle de Ordenha, Reprodução &amp; DRE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -121,7 +121,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
           <div class="flex items-center gap-2">
             <span class="text-2xl font-extrabold tracking-tight text-slate-900">🐄 Gestão Leiteira</span>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300">v22</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300">v24</span>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span id="headerHerdSummary" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold border border-slate-200">
@@ -637,7 +637,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h3 class="text-base sm:text-lg font-bold text-slate-900">🗓️ Matriz Cronológica de Eventos Reprodutivos (Matriz × Mês/Ano)</h3>
-            <p class="text-xs text-slate-500">Eixo vertical (x): Matrizes • Eixo horizontal (y): Mês/Ano (01-2025 a 01-2027) • Painel congelado na célula (1,1).</p>
+            <p class="text-xs text-slate-500">Eixo vertical (x): Matrizes • Eixo horizontal (y): Mês/Ano (01-2025 a 12-2027, abrangendo secagens e DPPs de 2027) • Painel congelado na célula (1,1).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="agendaMatrixYearFilter" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold bg-slate-50">
@@ -703,7 +703,7 @@
       <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">🧪 Diagnóstico &amp; Suíte de Validação QA (v22)</h2>
+            <h2 class="text-lg font-bold text-slate-900">🧪 Diagnóstico &amp; Suíte de Validação QA (v24)</h2>
             <p class="text-xs text-slate-500">Verificação automatizada de parsers CSV (; e ,), remoção de BOM, cálculos DPP (+283d) e integridade DRE.</p>
           </div>
           <button type="button" id="btnRunQaTests" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
@@ -724,13 +724,13 @@
 
     /* === [MARKER:APP_CONFIG_START] === */
     const APP_CONFIG = {
-      version: 'v22',
-      storageKey: 'gestao_leiteira_v22_state',
-      sessionBaselineKey: 'gestao_leiteira_v22_session_baseline',
+      version: 'v24',
+      storageKey: 'gestao_leiteira_v24_state',
+      sessionBaselineKey: 'gestao_leiteira_v24_session_baseline',
       defaultRebanhoFile: 'Book_2026_Dados_Rebanho-49.csv',
       defaultDreFile: 'Book_2026_DRE_Financeiro-49.csv',
-      exportRebanhoFile: 'Book_2026_Dados_Rebanho_v22.csv',
-      exportDreFile: 'Book_2026_DRE_Financeiro_v22.csv'
+      exportRebanhoFile: 'Book_2026_Dados_Rebanho_v24.csv',
+      exportDreFile: 'Book_2026_DRE_Financeiro_v24.csv'
     };
     /* === [MARKER:APP_CONFIG_END] === */
 
@@ -816,7 +816,7 @@
 
     function loadSessionBaseline() {
       try {
-        const rawBase = sessionStorage.getItem(SESSION_BASELINE_KEY);
+        const rawBase = localStorage.getItem(SESSION_BASELINE_KEY);
         if (rawBase) {
           const parsed = JSON.parse(rawBase);
           if (parsed && typeof parsed === 'object') {
@@ -837,7 +837,7 @@
 
     function saveSessionBaseline() {
       try {
-        sessionStorage.setItem(SESSION_BASELINE_KEY, JSON.stringify(sessionBaseline));
+        localStorage.setItem(SESSION_BASELINE_KEY, JSON.stringify(sessionBaseline));
       } catch (e) {
         console.warn('Erro ao salvar baseline da sessão:', e);
       }
@@ -1980,12 +1980,38 @@
       renderAgendaReproMatrix(list);
     }
 
+    function getReproMatrixPeriods() {
+      const baseSet = new Set(CANONICAL_PERIODS);
+      // Estende o horizonte reprodutivo até 12-2027 para cobrir todas as secagens e DPPs de 2027
+      for (let m = 1; m <= 12; m++) {
+        baseSet.add(`${String(m).padStart(2, '0')}-2027`);
+      }
+      // Garante inclusão dinâmica caso haja eventos/DPP lançados além de 12-2027
+      appState.cows.forEach(c => {
+        if (c.repro) {
+          Object.keys(c.repro).forEach(p => {
+            if (/^\d{2}-\d{4}$/.test(p)) baseSet.add(p);
+          });
+        }
+        [c.secagemPrev, c.dpp, c.insPos, c.ultimoParto].forEach(dt => {
+          const p = isoToPeriodKey(dt);
+          if (p) baseSet.add(p);
+        });
+      });
+      return Array.from(baseSet).sort((a, b) => {
+        const [ma, ya] = a.split('-').map(Number);
+        const [mb, yb] = b.split('-').map(Number);
+        return ya !== yb ? ya - yb : ma - mb;
+      });
+    }
+
     function renderAgendaReproMatrix(filteredCows) {
+      const allReproPeriods = getReproMatrixPeriods();
       const yearSel = document.getElementById('agendaMatrixYearFilter');
       const yearVal = yearSel ? yearSel.value : 'ALL';
       const periods = yearVal === 'ALL'
-        ? CANONICAL_PERIODS
-        : CANONICAL_PERIODS.filter(p => p.endsWith(`-${yearVal}`));
+        ? allReproPeriods
+        : allReproPeriods.filter(p => p.endsWith(`-${yearVal}`));
 
       const headEl = document.getElementById('agendaMatrixHead');
       const bodyEl = document.getElementById('agendaMatrixBody');
@@ -2007,10 +2033,10 @@
             if (txt) cellMap[p] = [txt];
           });
         }
-        // Project calculated Secagem (+210d) and DPP (+283d) into their respective month/year cells if within canonical periods
+        // Project calculated Secagem (+210d) and DPP (+283d) into their respective month/year cells across the extended reproductive timeline
         if (c.secagemPrev) {
           const pSec = isoToPeriodKey(c.secagemPrev);
-          if (pSec && CANONICAL_PERIODS.includes(pSec)) {
+          if (pSec && allReproPeriods.includes(pSec)) {
             const labelSec = `Secagem Prev: ${formatDateBR(c.secagemPrev)}`;
             cellMap[pSec] = cellMap[pSec] || [];
             if (!cellMap[pSec].some(item => item.toUpperCase().includes('SECA'))) {
@@ -2020,7 +2046,7 @@
         }
         if (c.dpp) {
           const pDpp = isoToPeriodKey(c.dpp);
-          if (pDpp && CANONICAL_PERIODS.includes(pDpp)) {
+          if (pDpp && allReproPeriods.includes(pDpp)) {
             const labelDpp = `DPP Prev: ${formatDateBR(c.dpp)}`;
             cellMap[pDpp] = cellMap[pDpp] || [];
             if (!cellMap[pDpp].some(item => item.toUpperCase().includes('DPP'))) {
@@ -2140,7 +2166,7 @@
 
       const hasSessionSnap = sessionBaseline.hasUploadedRebanho || sessionBaseline.hasUploadedDre;
       checks.push({
-        title: '5. Ancoragem de Reset na Sessão (sessionStorage)',
+        title: '5. Persistência entre Sessões e Ancoragem de Reset (localStorage)',
         ok: typeof sessionBaseline === 'object' && 'hasUploadedRebanho' in sessionBaseline,
         detail: hasSessionSnap
           ? `Base da sessão ativa (${sessionBaseline.rebanhoFileName} / ${sessionBaseline.dreFileName}) — o botão Reset restaura os CSVs carregados na sessão.`
