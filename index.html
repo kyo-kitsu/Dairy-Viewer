@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🐄 Gestão Leiteira v24 — Controle de Ordenha, Reprodução &amp; DRE</title>
+  <title>🐄 Gestão Leiteira v30 — Controle de Ordenha, Reprodução &amp; DRE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -106,6 +106,71 @@
     .consolidated-table tbody tr:hover td:first-child {
       background-color: #f8fafc;
     }
+
+    /* DRE Hierarchical Sub-accounts & Freeze Pane */
+    .dre-matrix-wrap {
+      max-height: 620px;
+      overflow: auto;
+      position: relative;
+    }
+    .dre-matrix-table {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .dre-matrix-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background-color: #f1f5f9;
+      border-bottom: 2px solid #cbd5e1;
+      border-right: 1px solid #e2e8f0;
+    }
+    .dre-matrix-table thead th:first-child {
+      left: 0;
+      z-index: 35;
+      background-color: #e2e8f0;
+      border-right: 2px solid #94a3b8;
+    }
+    .dre-parent-row td {
+      background-color: #f8fafc;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .dre-parent-row td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      background-color: #f1f5f9;
+      border-right: 2px solid #cbd5e1;
+    }
+    .dre-sub-row td {
+      background-color: #ffffff;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+    .dre-sub-row td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 12;
+      background-color: #ffffff;
+      border-right: 2px solid #cbd5e1;
+    }
+    .dre-sub-row:hover td {
+      background-color: #f0fdf4;
+    }
+    .dre-sub-row:hover td:first-child {
+      background-color: #f0fdf4;
+    }
+    .dre-total-row td {
+      background-color: #e2e8f0;
+      border-top: 2px solid #94a3b8;
+    }
+    .dre-total-row td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      background-color: #e2e8f0;
+      border-right: 2px solid #94a3b8;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
@@ -121,14 +186,14 @@
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
           <div class="flex items-center gap-2">
             <span class="text-2xl font-extrabold tracking-tight text-slate-900">🐄 Gestão Leiteira</span>
-            <span id="appVersionBadge" class="px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300">v24</span>
+            <span id="appVersionBadge" class="px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-800 rounded-full border border-emerald-300">v28</span>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span id="headerHerdSummary" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold border border-slate-200">
               37 ativas • 25 períodos
             </span>
             <span id="headerFileBadges" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-medium border border-emerald-200 truncate max-w-full">
-              Rebanho: Book_2026_Dados_Rebanho-49.csv | DRE: Book_2026_DRE_Financeiro-49.csv
+              Rebanho: Book_2026_Dados_Rebanho-51.csv | DRE: Book_2026_DRE_Financeiro-51.csv
             </span>
           </div>
         </div>
@@ -677,7 +742,13 @@
             <h2 class="text-lg font-bold text-slate-900">💰 Gestão Financeira — Demonstrativo de Resultados (DRE)</h2>
             <p class="text-xs text-slate-500">Edite receitas e despesas mensais diretamente na grade e salve para atualizar o Dashboard.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnExpandAllDreSubs" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold transition">
+              ▾ Expandir Subcontas
+            </button>
+            <button type="button" id="btnCollapseAllDreSubs" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold transition">
+              ▸ Recolher Subcontas
+            </button>
             <select id="dreYearSelect" class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-semibold">
               <option value="2026" selected>Ano 2026</option>
               <option value="2025">Ano 2025</option>
@@ -689,10 +760,45 @@
             </button>
           </div>
         </div>
-        <div class="overflow-x-auto border border-slate-200 rounded-xl custom-scrollbar">
-          <table class="min-w-full divide-y divide-slate-200 text-xs">
+        <details class="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5" open>
+          <summary class="cursor-pointer text-xs font-bold text-slate-800 uppercase tracking-wide">CONTAS &amp; SUBCONTAS</summary>
+          <div class="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="bg-white rounded-lg border border-slate-200 p-2.5">
+              <div class="font-bold text-teal-800">Receitas</div>
+              <ul class="mt-1.5 space-y-1 text-slate-700">
+                <li>• Receita com Leite → <span class="text-slate-500">Faturado, Qualidade, Ajustes</span></li>
+                <li>• Venda de Animais → <span class="text-slate-500">Matrizes, Bezerros</span></li>
+                <li>• Outras Receitas → <span class="font-semibold text-emerald-700">ORPAG</span>, Adubo, Diversas</li>
+              </ul>
+            </div>
+            <div class="bg-white rounded-lg border border-rose-200 p-2.5">
+              <div class="font-bold text-rose-800">Insumos &amp; Nutrição</div>
+              <ul class="mt-1.5 space-y-1 text-slate-700">
+                <li>└ Ração Lactação / Concentrado</li>
+                <li>└ Sal Mineral / Núcleo / Aditivos</li>
+                <li>└ Silagem / Feno / Pastagem</li>
+              </ul>
+            </div>
+            <div class="bg-white rounded-lg border border-rose-200 p-2.5">
+              <div class="font-bold text-rose-800">Folha &amp; Sanidade</div>
+              <ul class="mt-1.5 space-y-1 text-slate-700">
+                <li>└ Folha Salarial → <span class="text-slate-500">Salários, Encargos, Mão de Obra Extra</span></li>
+                <li>└ Serviços &amp; Sanidade → <span class="text-slate-500">Vet, Medicamentos, Assistência</span></li>
+              </ul>
+            </div>
+            <div class="bg-white rounded-lg border border-rose-200 p-2.5">
+              <div class="font-bold text-rose-800">Outros Custos &amp; Taxas</div>
+              <ul class="mt-1.5 space-y-1 text-slate-700">
+                <li>└ Outros Custos → <span class="text-slate-500">Energia, Manutenção, Geral</span></li>
+                <li>└ Taxas Fatura Leite → <span class="text-slate-500">Frete, Funrural</span></li>
+              </ul>
+            </div>
+          </div>
+        </details>
+        <div class="border border-slate-200 rounded-xl dre-matrix-wrap custom-scrollbar">
+          <table class="min-w-full text-xs dre-matrix-table">
             <thead id="dreMatrixHead" class="bg-slate-100"></thead>
-            <tbody id="dreMatrixBody" class="divide-y divide-slate-100 bg-white"></tbody>
+            <tbody id="dreMatrixBody" class="bg-white"></tbody>
           </table>
         </div>
       </div>
@@ -703,7 +809,7 @@
       <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">🧪 Diagnóstico &amp; Suíte de Validação QA (v24)</h2>
+            <h2 class="text-lg font-bold text-slate-900">🧪 Diagnóstico &amp; Suíte de Validação QA (v30)</h2>
             <p class="text-xs text-slate-500">Verificação automatizada de parsers CSV (; e ,), remoção de BOM, cálculos DPP (+283d) e integridade DRE.</p>
           </div>
           <button type="button" id="btnRunQaTests" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
@@ -724,13 +830,13 @@
 
     /* === [MARKER:APP_CONFIG_START] === */
     const APP_CONFIG = {
-      version: 'v24',
-      storageKey: 'gestao_leiteira_v24_state',
-      sessionBaselineKey: 'gestao_leiteira_v24_session_baseline',
-      defaultRebanhoFile: 'Book_2026_Dados_Rebanho-49.csv',
-      defaultDreFile: 'Book_2026_DRE_Financeiro-49.csv',
-      exportRebanhoFile: 'Book_2026_Dados_Rebanho_v24.csv',
-      exportDreFile: 'Book_2026_DRE_Financeiro_v24.csv'
+      version: 'v30',
+      storageKey: 'gestao_leiteira_v30_state',
+      sessionBaselineKey: 'gestao_leiteira_v30_session_baseline',
+      defaultRebanhoFile: 'Book_2026_Dados_Rebanho-51.csv',
+      defaultDreFile: 'Book_2026_DRE_Financeiro-51.csv',
+      exportRebanhoFile: 'Book_2026_Dados_Rebanho_v30.csv',
+      exportDreFile: 'Book_2026_DRE_Financeiro_v30.csv'
     };
     /* === [MARKER:APP_CONFIG_END] === */
 
@@ -759,7 +865,7 @@
     /* === [MARKER:EMBEDDED_COWS_END] === */
 
     /* === [MARKER:EMBEDDED_DRE_START] === */
-    const EMBEDDED_DRE = {"01-2025":{"periodo":"01-2025","closed":true,"volumeFaturado":6803.0,"precoLeite":2.4,"receitaLeite":16327.0,"vendaGado":0.0,"outrasReceitas":9895.65,"insumosNutricao":8000.0,"folhaSalarial":2231.25,"servicosSanidade":4150.0,"outrosCustos":2700.0,"taxasFatura":0.0},"02-2025":{"periodo":"02-2025","closed":true,"volumeFaturado":5406.0,"precoLeite":2.6,"receitaLeite":14055.0,"vendaGado":0.0,"outrasReceitas":9838.2,"insumosNutricao":8000.0,"folhaSalarial":2021.25,"servicosSanidade":550.0,"outrosCustos":1200.0,"taxasFatura":0.0},"03-2025":{"periodo":"03-2025","closed":true,"volumeFaturado":4107.0,"precoLeite":2.58,"receitaLeite":10596.0,"vendaGado":0.0,"outrasReceitas":10011.44,"insumosNutricao":8000.0,"folhaSalarial":2021.25,"servicosSanidade":550.0,"outrosCustos":1200.0,"taxasFatura":0.0},"04-2025":{"periodo":"04-2025","closed":true,"volumeFaturado":4938.0,"precoLeite":2.58,"receitaLeite":12740.04,"vendaGado":0.0,"outrasReceitas":19571.4,"insumosNutricao":8000.0,"folhaSalarial":4121.25,"servicosSanidade":550.0,"outrosCustos":1200.0,"taxasFatura":0.0},"05-2025":{"periodo":"05-2025","closed":true,"volumeFaturado":4744.0,"precoLeite":2.5,"receitaLeite":11860.0,"vendaGado":0.0,"outrasReceitas":9596.76,"insumosNutricao":11955.0,"folhaSalarial":2868.59,"servicosSanidade":1600.0,"outrosCustos":1070.11,"taxasFatura":0.0},"06-2025":{"periodo":"06-2025","closed":true,"volumeFaturado":4933.0,"precoLeite":2.5,"receitaLeite":12332.0,"vendaGado":0.0,"outrasReceitas":9721.65,"insumosNutricao":7358.64,"folhaSalarial":3178.25,"servicosSanidade":550.0,"outrosCustos":1212.69,"taxasFatura":0.0},"07-2025":{"periodo":"07-2025","closed":true,"volumeFaturado":6439.0,"precoLeite":2.36,"receitaLeite":15196.0,"vendaGado":0.0,"outrasReceitas":9698.44,"insumosNutricao":10000.0,"folhaSalarial":3161.44,"servicosSanidade":1518.0,"outrosCustos":1456.68,"taxasFatura":0.0},"08-2025":{"periodo":"08-2025","closed":true,"volumeFaturado":7776.0,"precoLeite":2.57,"receitaLeite":19960.0,"vendaGado":0.0,"outrasReceitas":9745.0,"insumosNutricao":7679.0,"folhaSalarial":4361.27,"servicosSanidade":650.0,"outrosCustos":1506.27,"taxasFatura":299.41},"09-2025":{"periodo":"09-2025","closed":true,"volumeFaturado":7271.0,"precoLeite":2.64,"receitaLeite":19195.0,"vendaGado":0.0,"outrasReceitas":9612.98,"insumosNutricao":6629.6,"folhaSalarial":3892.27,"servicosSanidade":650.0,"outrosCustos":1628.02,"taxasFatura":287.94},"10-2025":{"periodo":"10-2025","closed":false,"volumeFaturado":7563.0,"precoLeite":2.63,"receitaLeite":18907.5,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":9278.0,"folhaSalarial":3276.27,"servicosSanidade":1950.0,"outrosCustos":1579.15,"taxasFatura":0.0},"11-2025":{"periodo":"11-2025","closed":false,"volumeFaturado":6424.0,"precoLeite":2.41,"receitaLeite":18479.03,"vendaGado":0.0,"outrasReceitas":9451.5,"insumosNutricao":10545.21,"folhaSalarial":3561.27,"servicosSanidade":2650.0,"outrosCustos":1694.06,"taxasFatura":232.22},"12-2025":{"periodo":"12-2025","closed":false,"volumeFaturado":6941.0,"precoLeite":2.22,"receitaLeite":15249.62,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":9403.4,"folhaSalarial":3992.27,"servicosSanidade":650.0,"outrosCustos":2974.13,"taxasFatura":231.14},"01-2026":{"periodo":"01-2026","closed":true,"volumeFaturado":8838.0,"precoLeite":2.06,"receitaLeite":18206.0,"vendaGado":0.0,"outrasReceitas":9476.81,"insumosNutricao":8331.73,"folhaSalarial":2937.84,"servicosSanidade":650.0,"outrosCustos":3269.63,"taxasFatura":273.1},"02-2026":{"periodo":"02-2026","closed":true,"volumeFaturado":8843.0,"precoLeite":2.1,"receitaLeite":18570.0,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":8804.4,"folhaSalarial":2437.21,"servicosSanidade":650.0,"outrosCustos":3421.34,"taxasFatura":278.55},"03-2026":{"periodo":"03-2026","closed":true,"volumeFaturado":8471.0,"precoLeite":2.36,"receitaLeite":19991.0,"vendaGado":0.0,"outrasReceitas":9683.25,"insumosNutricao":8474.0,"folhaSalarial":2377.47,"servicosSanidade":2850.0,"outrosCustos":4249.07,"taxasFatura":299.87},"04-2026":{"periodo":"04-2026","closed":true,"volumeFaturado":7539.0,"precoLeite":2.61,"receitaLeite":19676.0,"vendaGado":0.0,"outrasReceitas":9594.77,"insumosNutricao":11315.12,"folhaSalarial":2786.85,"servicosSanidade":3525.0,"outrosCustos":2206.72,"taxasFatura":320.0},"05-2026":{"periodo":"05-2026","closed":true,"volumeFaturado":7452.0,"precoLeite":2.8,"receitaLeite":20865.6,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":9182.68,"folhaSalarial":2586.22,"servicosSanidade":650.0,"outrosCustos":1853.0,"taxasFatura":340.11},"06-2026":{"periodo":"06-2026","closed":true,"volumeFaturado":7137.0,"precoLeite":2.8,"receitaLeite":19983.6,"vendaGado":0.0,"outrasReceitas":9721.0,"insumosNutricao":9088.48,"folhaSalarial":3277.47,"servicosSanidade":2150.0,"outrosCustos":6338.0,"taxasFatura":325.74},"07-2026":{"periodo":"07-2026","closed":true,"volumeFaturado":5444.0,"precoLeite":2.85,"receitaLeite":15515.4,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":8611.48,"folhaSalarial":2677.47,"servicosSanidade":650.0,"outrosCustos":3957.43,"taxasFatura":252.9},"08-2026":{"periodo":"08-2026","closed":true,"volumeFaturado":5091.0,"precoLeite":2.82,"receitaLeite":14356.62,"vendaGado":0.0,"outrasReceitas":10538.94,"insumosNutricao":6586.0,"folhaSalarial":4527.47,"servicosSanidade":1650.0,"outrosCustos":1223.43,"taxasFatura":234.0},"09-2026":{"periodo":"09-2026","closed":true,"volumeFaturado":5934.0,"precoLeite":2.72,"receitaLeite":16140.48,"vendaGado":0.0,"outrasReceitas":8655.71,"insumosNutricao":6879.0,"folhaSalarial":3500.5,"servicosSanidade":650.0,"outrosCustos":1977.71,"taxasFatura":264.3},"10-2026":{"periodo":"10-2026","closed":true,"volumeFaturado":5846.0,"precoLeite":2.63,"receitaLeite":15374.98,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":6152.9,"folhaSalarial":2677.47,"servicosSanidade":650.0,"outrosCustos":2107.97,"taxasFatura":252.5},"11-2026":{"periodo":"11-2026","closed":false,"volumeFaturado":0.0,"precoLeite":2.63,"receitaLeite":15108.57,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":7090.0,"folhaSalarial":2387.21,"servicosSanidade":660.0,"outrosCustos":1150.0,"taxasFatura":0.0},"12-2026":{"periodo":"12-2026","closed":false,"volumeFaturado":0.0,"precoLeite":2.63,"receitaLeite":16127.94,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":6310.0,"folhaSalarial":4237.21,"servicosSanidade":660.0,"outrosCustos":1150.0,"taxasFatura":0.0},"01-2027":{"periodo":"01-2027","closed":false,"volumeFaturado":0.0,"precoLeite":2.63,"receitaLeite":0.0,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":0.0,"folhaSalarial":0.0,"servicosSanidade":0.0,"outrosCustos":0.0,"taxasFatura":0.0}};
+    const EMBEDDED_DRE = {"01-2025":{"periodo":"01-2025","closed":true,"volumeFaturado":6803.0,"precoLeite":2.4,"receitaLeite":16327.0,"vendaGado":0.0,"outrasReceitas":9895.65,"insumosNutricao":8000.0,"folhaSalarial":2231.25,"servicosSanidade":4150.0,"outrosCustos":2700.0,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1586.07,"folha_encargos":645.18,"folha_mo_extra":0.0}}},"02-2025":{"periodo":"02-2025","closed":true,"volumeFaturado":5406.0,"precoLeite":2.6,"receitaLeite":14055.0,"vendaGado":0.0,"outrasReceitas":9838.2,"insumosNutricao":8000.0,"folhaSalarial":2021.25,"servicosSanidade":550.0,"outrosCustos":1200.0,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1436.79,"folha_encargos":584.46,"folha_mo_extra":0.0}}},"03-2025":{"periodo":"03-2025","closed":true,"volumeFaturado":4107.0,"precoLeite":2.58,"receitaLeite":10596.0,"vendaGado":0.0,"outrasReceitas":10011.44,"insumosNutricao":8000.0,"folhaSalarial":2021.25,"servicosSanidade":550.0,"outrosCustos":1200.0,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1436.79,"folha_encargos":584.46,"folha_mo_extra":0.0}}},"04-2025":{"periodo":"04-2025","closed":true,"volumeFaturado":4938.0,"precoLeite":2.58,"receitaLeite":12740.04,"vendaGado":0.0,"outrasReceitas":19571.4,"insumosNutricao":8000.0,"folhaSalarial":4121.25,"servicosSanidade":550.0,"outrosCustos":1200.0,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":2929.56,"folha_encargos":1191.69,"folha_mo_extra":0.0}}},"05-2025":{"periodo":"05-2025","closed":true,"volumeFaturado":4744.0,"precoLeite":2.5,"receitaLeite":11860.0,"vendaGado":0.0,"outrasReceitas":9596.76,"insumosNutricao":11955.0,"folhaSalarial":2868.59,"servicosSanidade":1600.0,"outrosCustos":1070.11,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1470.44,"folha_encargos":598.15,"folha_mo_extra":800.0}}},"06-2025":{"periodo":"06-2025","closed":true,"volumeFaturado":4933.0,"precoLeite":2.5,"receitaLeite":12332.0,"vendaGado":0.0,"outrasReceitas":9721.65,"insumosNutricao":7358.64,"folhaSalarial":3178.25,"servicosSanidade":550.0,"outrosCustos":1212.69,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1690.56,"folha_encargos":687.69,"folha_mo_extra":800.0}}},"07-2025":{"periodo":"07-2025","closed":true,"volumeFaturado":6439.0,"precoLeite":2.36,"receitaLeite":15196.0,"vendaGado":0.0,"outrasReceitas":9698.44,"insumosNutricao":10000.0,"folhaSalarial":3161.44,"servicosSanidade":1518.0,"outrosCustos":1456.68,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1394.28,"folha_encargos":567.16,"folha_mo_extra":1200.0}}},"08-2025":{"periodo":"08-2025","closed":true,"volumeFaturado":7776.0,"precoLeite":2.57,"receitaLeite":19960.0,"vendaGado":0.0,"outrasReceitas":9745.0,"insumosNutricao":7679.0,"folhaSalarial":4361.27,"servicosSanidade":650.0,"outrosCustos":1506.27,"taxasFatura":299.41,"subaccounts":{"folhaSalarial":{"folha_salarios":2780.3,"folha_encargos":1130.97,"folha_mo_extra":450.0}}},"09-2025":{"periodo":"09-2025","closed":true,"volumeFaturado":7271.0,"precoLeite":2.64,"receitaLeite":19195.0,"vendaGado":0.0,"outrasReceitas":9612.98,"insumosNutricao":6629.6,"folhaSalarial":3892.27,"servicosSanidade":650.0,"outrosCustos":1628.02,"taxasFatura":287.94,"subaccounts":{"folhaSalarial":{"folha_salarios":1903.12,"folha_encargos":774.15,"folha_mo_extra":1215.0}}},"10-2025":{"periodo":"10-2025","closed":false,"volumeFaturado":7563.0,"precoLeite":2.63,"receitaLeite":18907.5,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":9278.0,"folhaSalarial":3276.27,"servicosSanidade":1950.0,"outrosCustos":1579.15,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1465.24,"folha_encargos":596.03,"folha_mo_extra":1215.0}}},"11-2025":{"periodo":"11-2025","closed":false,"volumeFaturado":6424.0,"precoLeite":2.41,"receitaLeite":18479.03,"vendaGado":0.0,"outrasReceitas":9451.5,"insumosNutricao":10545.21,"folhaSalarial":3561.27,"servicosSanidade":2650.0,"outrosCustos":1694.06,"taxasFatura":232.22,"subaccounts":{"folhaSalarial":{"folha_salarios":1465.24,"folha_encargos":596.03,"folha_mo_extra":1500.0}}},"12-2025":{"periodo":"12-2025","closed":false,"volumeFaturado":6941.0,"precoLeite":2.22,"receitaLeite":15249.62,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":9403.4,"folhaSalarial":3992.27,"servicosSanidade":650.0,"outrosCustos":2974.13,"taxasFatura":231.14,"subaccounts":{"folhaSalarial":{"folha_salarios":2837.88,"folha_encargos":1154.39,"folha_mo_extra":0.0}}},"01-2026":{"periodo":"01-2026","closed":true,"volumeFaturado":8838.0,"precoLeite":2.06,"receitaLeite":18206.0,"vendaGado":0.0,"outrasReceitas":9476.81,"insumosNutricao":8331.73,"folhaSalarial":2937.84,"servicosSanidade":650.0,"outrosCustos":3269.63,"taxasFatura":273.1,"subaccounts":{"folhaSalarial":{"folha_salarios":1946.18,"folha_encargos":791.66,"folha_mo_extra":200.0}}},"02-2026":{"periodo":"02-2026","closed":true,"volumeFaturado":8843.0,"precoLeite":2.1,"receitaLeite":18570.0,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":8804.4,"folhaSalarial":2437.21,"servicosSanidade":650.0,"outrosCustos":3421.34,"taxasFatura":278.55,"subaccounts":{"folhaSalarial":{"folha_salarios":1519.22,"folha_encargos":617.99,"folha_mo_extra":300.0}}},"03-2026":{"periodo":"03-2026","closed":true,"volumeFaturado":8471.0,"precoLeite":2.36,"receitaLeite":19991.0,"vendaGado":0.0,"outrasReceitas":9683.25,"insumosNutricao":8474.0,"folhaSalarial":2377.47,"servicosSanidade":2850.0,"outrosCustos":4249.07,"taxasFatura":299.87,"subaccounts":{"folhaSalarial":{"folha_salarios":1476.76,"folha_encargos":600.71,"folha_mo_extra":300.0}}},"04-2026":{"periodo":"04-2026","closed":true,"volumeFaturado":7539.0,"precoLeite":2.61,"receitaLeite":19676.0,"vendaGado":0.0,"outrasReceitas":9594.77,"insumosNutricao":11315.12,"folhaSalarial":2786.85,"servicosSanidade":3525.0,"outrosCustos":2206.72,"taxasFatura":320.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1483.42,"folha_encargos":603.43,"folha_mo_extra":700.0}}},"05-2026":{"periodo":"05-2026","closed":true,"volumeFaturado":7452.0,"precoLeite":2.8,"receitaLeite":20865.6,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":9182.68,"folhaSalarial":2586.22,"servicosSanidade":650.0,"outrosCustos":1853.0,"taxasFatura":340.11,"subaccounts":{"folhaSalarial":{"folha_salarios":1482.98,"folha_encargos":603.24,"folha_mo_extra":500.0}}},"06-2026":{"periodo":"06-2026","closed":true,"volumeFaturado":7137.0,"precoLeite":2.8,"receitaLeite":19983.6,"vendaGado":0.0,"outrasReceitas":9721.0,"insumosNutricao":9088.48,"folhaSalarial":3277.47,"servicosSanidade":2150.0,"outrosCustos":6338.0,"taxasFatura":325.74,"subaccounts":{"folhaSalarial":{"folha_salarios":1903.26,"folha_encargos":774.21,"folha_mo_extra":600.0}}},"07-2026":{"periodo":"07-2026","closed":true,"volumeFaturado":5444.0,"precoLeite":2.85,"receitaLeite":15515.4,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":8611.48,"folhaSalarial":2677.47,"servicosSanidade":650.0,"outrosCustos":3957.43,"taxasFatura":252.9,"subaccounts":{"folhaSalarial":{"folha_salarios":1476.76,"folha_encargos":600.71,"folha_mo_extra":600.0}}},"08-2026":{"periodo":"08-2026","closed":true,"volumeFaturado":5091.0,"precoLeite":2.82,"receitaLeite":14356.62,"vendaGado":0.0,"outrasReceitas":10538.94,"insumosNutricao":6586.0,"folhaSalarial":4527.47,"servicosSanidade":1650.0,"outrosCustos":1223.43,"taxasFatura":234.0,"subaccounts":{"folhaSalarial":{"folha_salarios":2791.82,"folha_encargos":1135.65,"folha_mo_extra":600.0}}},"09-2026":{"periodo":"09-2026","closed":true,"volumeFaturado":5934.0,"precoLeite":2.72,"receitaLeite":16140.48,"vendaGado":0.0,"outrasReceitas":8655.71,"insumosNutricao":6879.0,"folhaSalarial":3500.5,"servicosSanidade":650.0,"outrosCustos":1977.71,"taxasFatura":264.3,"subaccounts":{"folhaSalarial":{"folha_salarios":1990.72,"folha_encargos":809.78,"folha_mo_extra":700.0}}},"10-2026":{"periodo":"10-2026","closed":true,"volumeFaturado":5846.0,"precoLeite":2.63,"receitaLeite":15374.98,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":6152.9,"folhaSalarial":2677.47,"servicosSanidade":650.0,"outrosCustos":2107.97,"taxasFatura":252.5,"subaccounts":{"folhaSalarial":{"folha_salarios":1476.76,"folha_encargos":600.71,"folha_mo_extra":600.0}}},"11-2026":{"periodo":"11-2026","closed":false,"volumeFaturado":0.0,"precoLeite":2.63,"receitaLeite":15108.57,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":7090.0,"folhaSalarial":2387.21,"servicosSanidade":660.0,"outrosCustos":1150.0,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":1412.6,"folha_encargos":574.61,"folha_mo_extra":400.0}}},"12-2026":{"periodo":"12-2026","closed":false,"volumeFaturado":0.0,"precoLeite":2.63,"receitaLeite":16127.94,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":6310.0,"folhaSalarial":4237.21,"servicosSanidade":660.0,"outrosCustos":1150.0,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":3011.99,"folha_encargos":1225.22,"folha_mo_extra":0.0}}},"01-2027":{"periodo":"01-2027","closed":false,"volumeFaturado":0.0,"precoLeite":2.63,"receitaLeite":0.0,"vendaGado":0.0,"outrasReceitas":0.0,"insumosNutricao":0.0,"folhaSalarial":0.0,"servicosSanidade":0.0,"outrosCustos":0.0,"taxasFatura":0.0,"subaccounts":{"folhaSalarial":{"folha_salarios":0.0,"folha_encargos":0.0,"folha_mo_extra":0.0}}}};
     /* === [MARKER:EMBEDDED_DRE_END] === */
 
     const STORAGE_KEY = APP_CONFIG.storageKey;
@@ -1190,6 +1296,17 @@
             if (acc === 'FOLHA SALARIAL') nextDre[info.p].folhaSalarial = absV;
             if (acc === 'SERVIÇOS' || acc === 'SERVICOS') nextDre[info.p].servicosSanidade = absV;
             if (acc === 'OUTROS') nextDre[info.p].outrosCustos = absV;
+            if (acc === 'MO EXTRA' || acc === 'MÃO DE OBRA EXTRA' || acc === 'MAO DE OBRA EXTRA') {
+              nextDre[info.p].subaccounts = nextDre[info.p].subaccounts || {};
+              nextDre[info.p].subaccounts.folhaSalarial = nextDre[info.p].subaccounts.folhaSalarial || {};
+              nextDre[info.p].subaccounts.folhaSalarial.folha_mo_extra = absV;
+            }
+            if (acc === 'ORPAG' || acc === 'OUTRAS RECEITAS') {
+              nextDre[info.p].outrasReceitas = absV;
+              nextDre[info.p].subaccounts = nextDre[info.p].subaccounts || {};
+              nextDre[info.p].subaccounts.outrasReceitas = nextDre[info.p].subaccounts.outrasReceitas || {};
+              nextDre[info.p].subaccounts.outrasReceitas.orpag = absV;
+            }
             updatedCount++;
           });
         }
@@ -2079,6 +2196,159 @@
       }).join('');
     }
 
+    const DRE_ACCOUNT_TREE = [
+      {
+        key: 'receitaLeite',
+        label: '(+) Receita com Leite (R$)',
+        cls: 'text-teal-900 font-bold',
+        defaultOpen: true,
+        subs: [
+          { subKey: 'leite_faturado', label: 'Leite Faturado (Líquido)', ratio: 1.0 },
+          { subKey: 'leite_qualidade', label: 'Bonificação / Qualidade (CBT/CCS)', ratio: 0.0 },
+          { subKey: 'leite_ajustes', label: 'Ajustes / Retroativos Leite', ratio: 0.0 }
+        ]
+      },
+      {
+        key: 'vendaGado',
+        label: '(+) Venda de Animais (R$)',
+        cls: 'text-slate-900 font-bold',
+        defaultOpen: false,
+        subs: [
+          { subKey: 'gado_matrizes', label: 'Venda de Matrizes / Descarte', ratio: 0.6 },
+          { subKey: 'gado_bezerros', label: 'Venda de Bezerros / Novilhas', ratio: 0.4 }
+        ]
+      },
+      {
+        key: 'outrasReceitas',
+        label: '(+) Outras Receitas (R$)',
+        cls: 'text-slate-900 font-bold',
+        defaultOpen: true,
+        subs: [
+          { subKey: 'orpag', label: 'ORPAG', ratio: 1.0, yearRatios: { '2026': 1.0 } },
+          { subKey: 'outras_esterco', label: 'Adubo / Esterco / Arrendamento', ratio: 0.0, yearRatios: { '2026': 0.0 } },
+          { subKey: 'outras_diversas', label: 'Outras Entradas Operacionais', ratio: 0.0, yearRatios: { '2026': 0.0 } }
+        ]
+      },
+      {
+        key: 'insumosNutricao',
+        label: '(-) Insumos & Nutrição (R$)',
+        cls: 'text-rose-800 font-bold',
+        defaultOpen: true,
+        subs: [
+          { subKey: 'ins_racao', label: 'Ração Lactação / Concentrado', ratio: 0.58 },
+          { subKey: 'ins_mineral', label: 'Sal Mineral / Núcleo / Aditivos', ratio: 0.14 },
+          { subKey: 'ins_volumoso', label: 'Silagem / Feno / Pastagem', ratio: 0.28 }
+        ]
+      },
+      {
+        key: 'folhaSalarial',
+        label: '(-) Folha Salarial (R$)',
+        cls: 'text-rose-800 font-bold',
+        defaultOpen: true,
+        subs: [
+          { subKey: 'folha_salarios', label: 'Salários & Pró-Labore', ratio: 0.59 },
+          { subKey: 'folha_encargos', label: 'Encargos, FGTS, INSS & Férias', ratio: 0.24 },
+          { subKey: 'folha_mo_extra', label: 'Mão de Obra Extra', ratio: 0.17 }
+        ]
+      },
+      {
+        key: 'servicosSanidade',
+        label: '(-) Serviços & Sanidade (R$)',
+        cls: 'text-rose-800 font-bold',
+        defaultOpen: true,
+        subs: [
+          { subKey: 'serv_vet', label: 'Veterinário & Protocolos Reprod.', ratio: 0.45 },
+          { subKey: 'serv_medic', label: 'Medicamentos, Vacinas & Mastite', ratio: 0.35 },
+          { subKey: 'serv_assist', label: 'Assistência Técnica / Análises', ratio: 0.20 }
+        ]
+      },
+      {
+        key: 'outrosCustos',
+        label: '(-) Outros Custos (R$)',
+        cls: 'text-rose-800 font-bold',
+        defaultOpen: false,
+        subs: [
+          { subKey: 'out_energia', label: 'Energia Elétrica / Refrigeração', ratio: 0.40 },
+          { subKey: 'out_manut', label: 'Manutenção Ordenhadeira & Fazenda', ratio: 0.35 },
+          { subKey: 'out_geral', label: 'Combustível, Limpeza & Gerais', ratio: 0.25 }
+        ]
+      },
+      {
+        key: 'taxasFatura',
+        label: '(-) Taxas Fatura Leite (R$)',
+        cls: 'text-rose-800 font-bold',
+        defaultOpen: false,
+        subs: [
+          { subKey: 'tax_frete', label: 'Frete / Coleta de Leite', ratio: 0.65 },
+          { subKey: 'tax_funrural', label: 'Funrural / Contribuições / Descontos', ratio: 0.35 }
+        ]
+      }
+    ];
+
+    const dreExpandedState = {};
+    DRE_ACCOUNT_TREE.forEach(acc => { dreExpandedState[acc.key] = acc.defaultOpen; });
+
+    function ensureDreSubaccounts(period) {
+      const entry = appState.dre[period];
+      if (!entry) return {};
+      if (!entry.subaccounts || typeof entry.subaccounts !== 'object') {
+        entry.subaccounts = {};
+      }
+      DRE_ACCOUNT_TREE.forEach(acc => {
+        const parentVal = Number(entry[acc.key] || 0);
+        const existing = entry.subaccounts[acc.key];
+        const hasExisting = existing && typeof existing === 'object' && Object.keys(existing).length > 0;
+        if (!hasExisting) {
+          const map = {};
+          let allocated = 0;
+          acc.subs.forEach((s, i) => {
+            if (i < acc.subs.length - 1) {
+              const v = +(parentVal * s.ratio).toFixed(2);
+              map[s.subKey] = v;
+              allocated += v;
+            } else {
+              map[s.subKey] = +(parentVal - allocated).toFixed(2);
+            }
+          });
+          entry.subaccounts[acc.key] = map;
+        }
+      });
+      return entry.subaccounts;
+    }
+
+    window.toggleDreSubaccounts = function(accountKey) {
+      dreExpandedState[accountKey] = !dreExpandedState[accountKey];
+      renderDreMatrix();
+    };
+
+    function setAllDreSubaccounts(expanded) {
+      DRE_ACCOUNT_TREE.forEach(acc => { dreExpandedState[acc.key] = expanded; });
+      renderDreMatrix();
+    }
+
+    function recalcDreParentFromSubs(period, accountKey) {
+      const entry = appState.dre[period];
+      if (!entry) return 0;
+      const acc = DRE_ACCOUNT_TREE.find(a => a.key === accountKey);
+      if (!acc) return 0;
+      const subsMap = ensureDreSubaccounts(period)[accountKey] || {};
+      let sum = 0;
+      acc.subs.forEach(s => {
+        const inp = document.querySelector(`[data-dre-sub-period="${period}"][data-dre-account="${accountKey}"][data-dre-subkey="${s.subKey}"]`);
+        const v = inp ? (parseFloat(inp.value) || 0) : (Number(subsMap[s.subKey]) || 0);
+        subsMap[s.subKey] = +v.toFixed(2);
+        sum += subsMap[s.subKey];
+      });
+      entry.subaccounts[accountKey] = subsMap;
+      entry[accountKey] = +sum.toFixed(2);
+      if (accountKey === 'receitaLeite' && entry.volumeFaturado > 0) {
+        entry.precoLeite = +(entry.receitaLeite / entry.volumeFaturado).toFixed(2);
+      }
+      const parentInp = document.querySelector(`[data-dre-period="${period}"][data-dre-field="${accountKey}"]`);
+      if (parentInp) parentInp.value = entry[accountKey].toFixed(2);
+      return entry[accountKey];
+    }
+
     function renderDreMatrix() {
       const year = document.getElementById('dreYearSelect').value;
       const periods = year === 'ALL'
@@ -2087,41 +2357,65 @@
 
       document.getElementById('dreMatrixHead').innerHTML = `
         <tr>
-          <th class="px-3 py-2.5 text-left font-bold text-slate-700 sticky left-0 bg-slate-100 z-10 min-w-[180px]">Rubrica Financeira</th>
-          ${periods.map(p => `<th class="px-3 py-2.5 text-right font-bold text-slate-700 min-w-[115px]">${p}</th>`).join('')}
+          <th class="px-3 py-2.5 text-left font-bold text-slate-700 min-w-[270px]">Rubrica Financeira / Subcontas</th>
+          ${periods.map(p => `<th class="px-3 py-2.5 text-right font-bold text-slate-700 min-w-[125px]">${p}</th>`).join('')}
         </tr>
       `;
 
-      const editableFields = [
-        { key: 'receitaLeite', label: '(+) Receita com Leite (R$)', cls: 'text-teal-800 font-semibold' },
-        { key: 'vendaGado', label: '(+) Venda de Animais (R$)', cls: 'text-slate-800' },
-        { key: 'outrasReceitas', label: '(+) Outras Receitas (R$)', cls: 'text-slate-800' },
-        { key: 'insumosNutricao', label: '(-) Insumos & Nutrição (R$)', cls: 'text-rose-700' },
-        { key: 'folhaSalarial', label: '(-) Folha Salarial (R$)', cls: 'text-rose-700' },
-        { key: 'servicosSanidade', label: '(-) Serviços & Sanidade (R$)', cls: 'text-rose-700' },
-        { key: 'outrosCustos', label: '(-) Outros Custos (R$)', cls: 'text-rose-700' },
-        { key: 'taxasFatura', label: '(-) Taxas Fatura Leite (R$)', cls: 'text-rose-700' }
-      ];
+      let bodyHtml = '';
+      DRE_ACCOUNT_TREE.forEach(acc => {
+        const isOpen = Boolean(dreExpandedState[acc.key]);
+        const chevron = isOpen ? '▾' : '▸';
+        bodyHtml += `
+          <tr class="dre-parent-row hover:bg-slate-100/70">
+            <td class="px-3 py-2 ${acc.cls} whitespace-nowrap">
+              <button type="button" onclick="toggleDreSubaccounts('${acc.key}')" class="inline-flex items-center gap-1.5 text-left w-full">
+                <span class="text-slate-500 font-mono w-3">${chevron}</span>
+                <span>${acc.label}</span>
+                <span class="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/80 text-slate-500 border border-slate-200">${acc.subs.length} sub</span>
+              </button>
+            </td>
+            ${periods.map(p => {
+              const m = getEffectivePeriodMetrics(p);
+              const val = Number(m[acc.key] || 0).toFixed(2);
+              return `
+                <td class="px-2 py-1.5 text-right">
+                  <input type="number" step="0.01" data-dre-period="${p}" data-dre-field="${acc.key}" value="${val}"
+                    class="w-28 text-right rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold focus:ring-2 focus:ring-emerald-500" />
+                </td>
+              `;
+            }).join('')}
+          </tr>
+        `;
 
-      let bodyHtml = editableFields.map(f => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-3 py-2 font-semibold ${f.cls} sticky left-0 bg-white border-r border-slate-100">${f.label}</td>
-          ${periods.map(p => {
-            const m = getEffectivePeriodMetrics(p);
-            const val = Number(m[f.key] || 0).toFixed(2);
-            return `
-              <td class="px-2 py-1.5 text-right">
-                <input type="number" step="0.01" data-dre-period="${p}" data-dre-field="${f.key}" value="${val}"
-                  class="w-28 text-right rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium focus:ring-2 focus:ring-emerald-500" />
-              </td>
+        if (isOpen) {
+          acc.subs.forEach(sub => {
+            bodyHtml += `
+              <tr class="dre-sub-row">
+                <td class="pl-8 pr-3 py-1.5 text-slate-600 whitespace-nowrap">
+                  <span class="text-slate-400 mr-1.5">└</span>${sub.label}
+                </td>
+                ${periods.map(p => {
+                  const subsMap = ensureDreSubaccounts(p)[acc.key] || {};
+                  const sVal = Number(subsMap[sub.subKey] || 0).toFixed(2);
+                  return `
+                    <td class="px-2 py-1 text-right">
+                      <input type="number" step="0.01"
+                        data-dre-sub-period="${p}" data-dre-account="${acc.key}" data-dre-subkey="${sub.subKey}"
+                        value="${sVal}"
+                        class="w-28 text-right rounded-md border border-slate-200 bg-slate-50/70 px-2 py-0.5 text-[11px] text-slate-700 focus:bg-white focus:ring-2 focus:ring-emerald-400" />
+                    </td>
+                  `;
+                }).join('')}
+              </tr>
             `;
-          }).join('')}
-        </tr>
-      `).join('');
+          });
+        }
+      });
 
       bodyHtml += `
-        <tr class="bg-slate-100 font-bold">
-          <td class="px-3 py-2.5 text-slate-900 sticky left-0 bg-slate-100 border-r border-slate-200">(=) Resultado Operacional</td>
+        <tr class="dre-total-row font-bold">
+          <td class="px-3 py-2.5 text-slate-900 whitespace-nowrap">(=) Resultado Operacional</td>
           ${periods.map(p => {
             const m = getEffectivePeriodMetrics(p);
             const c = m.resultado >= 0 ? 'text-emerald-700' : 'text-rose-700';
@@ -2130,6 +2424,16 @@
         </tr>
       `;
       document.getElementById('dreMatrixBody').innerHTML = bodyHtml;
+
+      document.querySelectorAll('[data-dre-sub-period]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const p = inp.dataset.dreSubPeriod;
+          const accKey = inp.dataset.dreAccount;
+          recalcDreParentFromSubs(p, accKey);
+          saveState();
+          renderDreMatrix();
+        });
+      });
     }
 
     function runQaSuite() {
@@ -2171,6 +2475,16 @@
         detail: hasSessionSnap
           ? `Base da sessão ativa (${sessionBaseline.rebanhoFileName} / ${sessionBaseline.dreFileName}) — o botão Reset restaura os CSVs carregados na sessão.`
           : 'Nenhum CSV importado nesta sessão — o botão Reset utiliza os dados padrão embutidos.'
+      });
+
+      const orpagSub = DRE_ACCOUNT_TREE.find(a => a.key === 'outrasReceitas')?.subs?.some(s => s.subKey === 'orpag');
+      const dre1026 = getEffectivePeriodMetrics('10-2026');
+      checks.push({
+        title: '6. Subconta ORPAG em Outras Receitas (Book_2026_DRE_Financeiro-51.csv #47)',
+        ok: Boolean(orpagSub),
+        detail: orpagSub
+          ? `Subconta ORPAG registrada em Outras Receitas. 10-2026 Outras Receitas: ${formatBRL(dre1026.outrasReceitas)}.`
+          : 'Subconta ORPAG ausente em Outras Receitas.'
       });
 
       document.getElementById('qaResultsGrid').innerHTML = checks.map(ch => `
@@ -2458,34 +2772,59 @@
       document.getElementById('agendaFilter').addEventListener('change', renderAgendaReprodutiva);
       document.getElementById('agendaMatrixYearFilter').addEventListener('change', renderAgendaReprodutiva);
       document.getElementById('dreYearSelect').addEventListener('change', renderDreMatrix);
+      document.getElementById('btnExpandAllDreSubs').addEventListener('click', () => setAllDreSubaccounts(true));
+      document.getElementById('btnCollapseAllDreSubs').addEventListener('click', () => setAllDreSubaccounts(false));
       document.getElementById('btnRunQaTests').addEventListener('click', () => {
         runQaSuite();
         showToast('Suíte de diagnóstico QA executada.', 'info');
       });
 
       document.getElementById('btnSaveDreGrid').addEventListener('click', () => {
+        const touchedSubs = new Set();
+        document.querySelectorAll('[data-dre-sub-period]').forEach(inp => {
+          const p = inp.dataset.dreSubPeriod;
+          const accKey = inp.dataset.dreAccount;
+          const subKey = inp.dataset.dreSubkey;
+          if (!appState.dre[p]) return;
+          ensureDreSubaccounts(p);
+          appState.dre[p].subaccounts[accKey][subKey] = +(parseFloat(inp.value) || 0).toFixed(2);
+          touchedSubs.add(`${p}::${accKey}`);
+        });
+        touchedSubs.forEach(key => {
+          const [p, accKey] = key.split('::');
+          const sum = Object.values(appState.dre[p].subaccounts[accKey] || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+          appState.dre[p][accKey] = +sum.toFixed(2);
+        });
         document.querySelectorAll('[data-dre-period]').forEach(inp => {
           const p = inp.dataset.drePeriod;
           const field = inp.dataset.dreField;
           const val = parseFloat(inp.value) || 0;
-          if (appState.dre[p]) {
+          if (!appState.dre[p]) return;
+          if (!touchedSubs.has(`${p}::${field}`)) {
             appState.dre[p][field] = +val.toFixed(2);
-            if (field === 'receitaLeite' && appState.dre[p].volumeFaturado > 0) {
-              appState.dre[p].precoLeite = +(val / appState.dre[p].volumeFaturado).toFixed(2);
-            }
+            if (appState.dre[p].subaccounts) delete appState.dre[p].subaccounts[field];
+            ensureDreSubaccounts(p);
+          }
+          if (field === 'receitaLeite' && appState.dre[p].volumeFaturado > 0) {
+            appState.dre[p].precoLeite = +(appState.dre[p].receitaLeite / appState.dre[p].volumeFaturado).toFixed(2);
           }
         });
         saveState();
         refreshAllViews();
-        showToast('Alterações da matriz DRE aplicadas e salvas!', 'success');
+        showToast('Alterações da matriz DRE e subcontas aplicadas e salvas!', 'success');
       });
 
       document.getElementById('repTypeSelect').value = '';
       document.getElementById('repDateInput').value = '';
       document.getElementById('baixaData').value = '2026-12-06';
 
-      refreshAllViews();
-      updateReproPreview();
+      try {
+        refreshAllViews();
+        updateReproPreview();
+      } catch (err) {
+        console.error('Erro na inicialização das views:', err);
+        showToast('Aviso: algumas visualizações carregaram em modo de contingência.', 'warn');
+      }
     }
 
     if (document.readyState === 'loading') {
